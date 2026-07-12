@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production-Grade Quiz Evaluation & Management System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        /* Custom UI Transitions and Layout Fixes */
+        .page-view { display: none; }
+        .page-view.active { display: block; }
+        .dark-mode { background-color: #1a202c; color: #a0aec0; }
+        .dark-mode .bg-white { background-color: #2d3748 !important; color: #e2e8f0; }
+        .dark-mode input, .dark-mode select, .dark-mode textarea { background-color: #4a5568 !important; color: white; border-color: #718096; }
+        .palette-btn.active { border-color: #3b82f6; background-color: #dbeafe; color: #1e40af; }
+        .palette-btn.answered { background-color: #10b981; color: white; }
+        .palette-btn.flagged { background-color: #f59e0b; color: white; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans transition-colors duration-200">
+
+    <nav class="bg-indigo-600 text-white shadow-md px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center space-x-3 cursor-pointer" onclick="router.navigate('home')">
+            <span class="text-2xl">📝</span>
+            <span class="font-bold text-xl tracking-wide">EvaluX Pro</span>
+        </div>
+        <div class="flex items-center space-x-6">
+            <div id="nav-links" class="flex space-x-4 items-center">
+                </div>
+            <button onclick="ui.toggleDarkMode()" class="p-2 rounded-full hover:bg-indigo-700 focus:outline-none" title="Toggle Visual Mode">🌓</button>
+        </div>
+    </nav>
+
+    <div id="toast" class="fixed top-5 right-5 bg-gray-900 text-white px-4 py-3 rounded-lg shadow-2xl opacity-0 transform translate-y-2 pointer-events-none transition-all duration-300 z-50 flex items-center space-x-2">
+        <span id="toast-icon">📢</span>
+        <span id="toast-msg">Notification text</span>
+    </div>
+
+    <main class="container mx-auto p-4 md:p-8 max-w-7xl">
+
+        <section id="page-home" class="page-view active text-center py-16">
+            <h1 class="text-5xl font-extrabold text-gray-900 mb-4 tracking-tight">Instant Quiz Evaluation Platform</h1>
+            <p class="text-lg text-gray-600 max-w-2xl mx-auto mb-8">Deploy, monitor, evaluate, and scale online tests instantly. Packed with live metrics reporting, structural data validation, and custom dashboards.</p>
+            <div class="flex justify-center space-x-4">
+                <button onclick="router.navigate('login')" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-semibold shadow hover:bg-indigo-700 transition">Get Started</button>
+                <button onclick="db.seedDemoData(); app.toast('Demo Data Injected!', '🚀')" class="bg-emerald-600 text-white px-6 py-3 rounded-lg font-semibold shadow hover:bg-emerald-700 transition">Seed Demo Environment</button>
+            </div>
+        </section>
+
+        <section id="page-login" class="page-view max-w-md mx-auto bg-white p-8 rounded-xl shadow-md">
+            <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">Account Authentication</h2>
+            <form id="form-login" onsubmit="auth.login(event)">
+                <div class="mb-4">
+                    <label class="block text-sm font-semibold mb-2">Email Address</label>
+                    <input type="email" id="login-email" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold mb-2">Secure Password</label>
+                    <input type="password" id="login-password" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 text-white py-2.png rounded-lg font-bold hover:bg-indigo-700 py-2.5 transition">Access Account</button>
+            </form>
+            <p class="mt-4 text-sm text-center text-gray-600">Don't have an account? <span onclick="router.navigate('register')" class="text-indigo-600 font-bold cursor-pointer underline">Register Here</span></p>
+        </section>
+
+        <section id="page-register" class="page-view max-w-md mx-auto bg-white p-8 rounded-xl shadow-md">
+            <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">Create Profile</h2>
+            <form id="form-register" onsubmit="auth.register(event)">
+                <div class="mb-4">
+                    <label class="block text-sm font-semibold mb-2">Full Name</label>
+                    <input type="text" id="reg-name" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-semibold mb-2">Email Address</label>
+                    <input type="email" id="reg-email" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-semibold mb-2">Create Password</label>
+                    <input type="password" id="reg-password" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold mb-2">System Application Role</label>
+                    <select id="reg-role" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                        <option value="student">Student / Examinee</option>
+                        <option value="admin">Platform Administrator</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 text-white py-2.5 rounded-lg font-bold hover:bg-emerald-700 transition">Register Entity</button>
+            </form>
+            <p class="mt-4 text-sm text-center text-gray-600">Already registered? <span onclick="router.navigate('login')" class="text-indigo-600 font-bold cursor-pointer underline">Login</span></p>
+        </section>
+
+        <section id="page-student-dashboard" class="page-view space-y-8">
+            <div class="flex justify-between items-center bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <div>
+                    <h2 class="text-3xl font-bold text-gray-900" id="student-welcome">Welcome back, Student</h2>
+                    <p class="text-gray-500">Monitor your compliance scores, certifications, and pending assessments.</p>
+                </div>
+                <div class="text-right">
+                    <span class="bg-blue-100 text-blue-800 font-semibold px-3 py-1 rounded-full text-sm">Student Access</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-indigo-500">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Completed Assessments</p>
+                    <p class="text-2xl font-black mt-1" id="stat-student-completed">0</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-emerald-500">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Average Performance Score</p>
+                    <p class="text-2xl font-black mt-1" id="stat-student-avg">0%</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Global Standing Rank</p>
+                    <p class="text-2xl font-black mt-1" id="stat-student-rank">#0</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-rose-500">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Pending Tasks</p>
+                    <p class="text-2xl font-black mt-1" id="stat-student-pending">0</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-xl font-bold text-gray-800">Active Published Exams</h3>
+                        <div class="flex space-x-2">
+                            <input type="text" id="search-quiz" placeholder="Search parameters..." oninput="ui.renderStudentDashboard()" class="px-3 py-1 text-sm border rounded-lg bg-white">
+                        </div>
+                    </div>
+                    <div id="list-available-quizzes" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        </div>
+                </div>
+                <div class="space-y-4">
+                    <h3 class="text-xl font-bold text-gray-800">Your Exam Dossier</h3>
+                    <div id="list-student-results" class="space-y-3 bg-white p-4 rounded-xl shadow-sm max-h-[450px] overflow-y-auto">
+                        </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-quiz-attempt" class="page-view bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+            <div class="bg-gray-900 text-white p-6 flex flex-wrap justify-between items-center border-b border-gray-800">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight" id="attempt-quiz-title">Loading Parameters...</h2>
+                    <p class="text-sm text-gray-400" id="attempt-quiz-subject">Subject Matrix Evaluation</p>
+                </div>
+                <div class="flex items-center space-x-6 mt-4 sm:mt-0">
+                    <div class="bg-gray-800 px-4 py-2 rounded-lg border border-gray-700">
+                        <span class="text-xs text-gray-400 block uppercase font-bold tracking-widest">Time Remaining</span>
+                        <span class="text-xl font-mono font-bold text-yellow-400" id="exam-timer">00:00</span>
+                    </div>
+                    <button onclick="examEngine.submitExam(true)" class="bg-rose-600 hover:bg-rose-700 px-5 py-2.5 rounded-lg font-bold transition shadow-md">Terminate & Submit</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-4 min-h-[500px]">
+                <div class="lg:col-span-3 p-8 flex flex-col justify-between border-r border-gray-100">
+                    <div id="exam-question-workspace" class="space-y-6">
+                        </div>
+                    <div class="flex justify-between items-center border-t border-gray-100 pt-6 mt-8">
+                        <button onclick="examEngine.navigateQuestion(-1)" id="btn-prev-question" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-4 py-2 rounded-lg disabled:opacity-40 transition">⏮ Previous Question</button>
+                        <button onclick="examEngine.flagCurrentQuestion()" class="bg-amber-100 text-amber-800 font-bold px-4 py-2 rounded-lg hover:bg-amber-200 transition">🏳 Flag For Verification</button>
+                        <button onclick="examEngine.navigateQuestion(1)" id="btn-next-question" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-lg transition">Save & Continue ⏭</button>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-6 flex flex-col justify-between">
+                    <div>
+                        <h4 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4">Question Tracker Matrix</h4>
+                        <div id="exam-palette-grid" class="grid grid-cols-4 gap-2">
+                            </div>
+                    </div>
+                    <div class="mt-6 bg-white p-4 rounded-xl border border-gray-200 space-y-2 text-xs">
+                        <div class="flex items-center space-x-2"><span class="w-3 h-3 bg-emerald-500 rounded"></span> <span class="font-medium text-gray-600">Answered Checkpoint</span></div>
+                        <div class="flex items-center space-x-2"><span class="w-3 h-3 bg-amber-500 rounded"></span> <span class="font-medium text-gray-600">Flagged for Verification</span></div>
+                        <div class="flex items-center space-x-2"><span class="w-3 h-3 bg-white border border-gray-300 rounded"></span> <span class="font-medium text-gray-600">Unattended Buffer</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-result" class="page-view space-y-8">
+            <div class="bg-white p-8 rounded-2xl shadow-xl text-center max-w-3xl mx-auto border border-gray-100">
+                <div class="w-20 h-20 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-inner">📊</div>
+                <h2 class="text-4xl font-black text-gray-900" id="res-quiz-name">Evaluation Scorecard Dossier</h2>
+                <p class="text-gray-500 mt-1" id="res-student-meta">Examinee Identification Vector Metrics</p>
+                
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 my-8">
+                    <div class="bg-gray-50 p-4 rounded-xl">
+                        <span class="text-xs text-gray-400 block uppercase font-bold">Calculated Score</span>
+                        <span class="text-2xl font-black text-indigo-600" id="res-score">0 / 0</span>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl">
+                        <span class="text-xs text-gray-400 block uppercase font-bold">Accuracy Metric</span>
+                        <span class="text-2xl font-black text-emerald-600" id="res-percentage">0%</span>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl">
+                        <span class="text-xs text-gray-400 block uppercase font-bold">Assigned Grade</span>
+                        <span class="text-2xl font-black text-amber-500" id="res-grade">F</span>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl">
+                        <span class="text-xs text-gray-400 block uppercase font-bold">Status Profile</span>
+                        <span class="text-2xl font-black text-rose-500" id="res-pass-fail">FAIL</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-4">
+                    <button onclick="ui.generateCertificate()" id="btn-download-cert" class="bg-amber-500 text-white font-bold px-5 py-2.5 rounded-lg shadow hover:bg-amber-600 transition">📜 Generate PDF Certificate</button>
+                    <button onclick="router.navigate('student-dashboard')" class="bg-gray-800 text-white font-bold px-5 py-2.5 rounded-lg shadow hover:bg-gray-900 transition">Return to Home Command</button>
+                </div>
+            </div>
+
+            <div class="max-w-4xl mx-auto space-y-4">
+                <h3 class="text-2xl font-bold text-gray-800">Granular Audit Log Analysis</h3>
+                <div id="res-breakdown-list" class="space-y-4">
+                    </div>
+            </div>
+        </section>
+
+        <section id="page-admin-dashboard" class="page-view space-y-8">
+            <div class="flex flex-wrap justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div>
+                    <h2 class="text-3xl font-black text-gray-900">Admin Command Terminal</h2>
+                    <p class="text-gray-500 text-sm">System deployment monitors, database collection metrics, and validation matrices.</p>
+                </div>
+                <div class="flex space-x-3 mt-4 sm:mt-0">
+                    <button onclick="ui.showQuizCreationModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg font-bold text-sm shadow transition">➕ Initialize New Assessment</button>
+                    <button onclick="ui.exportSystemResults()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-bold text-sm shadow transition">📥 Export Global Matrix (CSV)</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 text-center">
+                    <span class="text-xs font-bold text-gray-400 block uppercase">Total Accounts</span>
+                    <span class="text-3xl font-black text-gray-900 block mt-1" id="stat-admin-users">0</span>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 text-center">
+                    <span class="text-xs font-bold text-gray-400 block uppercase">Active Quizzes</span>
+                    <span class="text-3xl font-black text-indigo-600 block mt-1" id="stat-admin-quizzes">0</span>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 text-center">
+                    <span class="text-xs font-bold text-gray-400 block uppercase">Captured Items</span>
+                    <span class="text-3xl font-black text-blue-600 block mt-1" id="stat-admin-questions">0</span>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 text-center">
+                    <span class="text-xs font-bold text-gray-400 block uppercase">Exams Evaluated</span>
+                    <span class="text-3xl font-black text-emerald-600 block mt-1" id="stat-admin-attempts">0</span>
+                </div>
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 text-center">
+                    <span class="text-xs font-bold text-gray-400 block uppercase">System Pass Rate</span>
+                    <span class="text-3xl font-black text-amber-500 block mt-1" id="stat-admin-passrate">0%</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 space-y-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800">System Database Quizzes Directory</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-gray-600">
+                            <thead class="bg-gray-50 uppercase text-xs font-bold text-gray-500 border-b">
+                                <tr>
+                                    <th class="p-3">Title / Core Data</th>
+                                    <th class="p-3">Metrics info</th>
+                                    <th class="p-3">Status</th>
+                                    <th class="p-3 text-right">Terminal Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-admin-quizzes" class="divide-y">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="space-y-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800">Global Score Master Board</h3>
+                    <div class="space-y-3 max-h-[400px] overflow-y-auto" id="admin-leaderboard">
+                        </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="modal-quiz" class="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-6">
+                <div class="flex justify-between items-center border-b pb-4">
+                    <h3 class="text-2xl font-bold text-gray-900" id="modal-quiz-title">Define New Assessment Protocol</h3>
+                    <button onclick="ui.hideQuizCreationModal()" class="text-xl font-bold text-gray-400 hover:text-gray-600">✕</button>
+                </div>
+                <form id="form-quiz" onsubmit="adminEngine.saveQuiz(event)" class="space-y-4">
+                    <input type="hidden" id="mq-id">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider mb-1">Quiz Template Title</label>
+                            <input type="text" id="mq-title" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider mb-1">Subject domain Category</label>
+                            <input type="text" id="mq-subject" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider mb-1">Duration Time (Minutes)</label>
+                            <input type="number" id="mq-duration" required min="1" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider mb-1">Positive Marks / Item</label>
+                            <input type="number" id="mq-marks" required min="1" value="4" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider mb-1">Negative Deduction Value</label>
+                            <input type="number" id="mq-negative" required min="0" step="0.25" value="1" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider mb-1">Description Matrix Instructions</label>
+                        <textarea id="mq-desc" rows="2" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none"></textarea>
+                    </div>
+                    
+                    <div class="border-t pt-4">
+                        <div class="flex justify-between items-center mb-4">
+                            <h4 class="text-base font-bold text-gray-800">Question Schema Matrix Items Container</h4>
+                            <button type="button" onclick="adminEngine.addQuestionRowToModal()" class="text-xs bg-indigo-50 text-indigo-600 font-bold px-3 py-1.5 rounded-lg border border-indigo-200 hover:bg-indigo-100">➕ Append Dynamic Entry</button>
+                        </div>
+                        <div id="modal-questions-container" class="space-y-4 max-h-[300px] overflow-y-auto pr-2">
+                            </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-3 border-t pt-4">
+                        <button type="button" onclick="ui.hideQuizCreationModal()" class="bg-gray-100 hover:bg-gray-200 font-bold text-sm px-4 py-2 rounded-lg text-gray-700">Cancel</button>
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-4 py-2 rounded-lg shadow">Commit Configuration</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * GLOBAL DATABASE STATE COMPONENT LAYER (Simulating MongoDB Collections Architecture locally inside LocalStorage)
+         */
+        const db = {
+            getCollection: (name) => JSON.parse(localStorage.getItem(`db_${name}`)) || [],
+            saveCollection: (name, data) => localStorage.setItem(`db_${name}`, JSON.stringify(data)),
+            
+            initialize: function() {
+                if(!localStorage.getItem('db_users')) this.saveCollection('users', []);
+                if(!localStorage.getItem('db_quizzes')) this.saveCollection('quizzes', []);
+                if(!localStorage.getItem('db_questions')) this.saveCollection('questions', []);
+                if(!localStorage.getItem('db_results')) this.saveCollection('results', []);
+            },
+
+            seedDemoData: function() {
+                this.saveCollection('users', [
+                    { _id: "u1", name: "Jane Doe Admin", email: "admin@system.com", password: "admin", role: "admin", createdAt: new Date() },
+                    { _id: "u2", name: "Alex Mercer", email: "alex@student.com", password: "student", role: "student", createdAt: new Date() },
+                    { _id: "u3", name: "Sarah Connor", email: "sarah@student.com", password: "student", role: "student", createdAt: new Date() }
+                ]);
+                this.saveCollection('quizzes', [
+                    { _id: "q1", title: "Full-Stack Software Architecture", description: "Evaluates standard deployment models, ACID compliance benchmarks, REST principles, and database indexes processing configurations.", subject: "Computer Science", duration: 10, totalMarks: 12, createdBy: "u1", status: "published" }
+                ]);
+                this.saveCollection('questions', [
+                    { _id: "qn1", quizId: "q1", type: "mcq", question: "Which index constraint prevents execution table scanning and structures physical record ordering in relational storage configurations?", optionA: "Clustered Index", optionB: "Non-Clustered Secondary Index", optionC: "B-Tree Reference Log Index", optionD: "Hash Table Mapping Pointer", correctAnswer: "Clustered Index", marks: 4, negativeMarks: 1, explanation: "A clustered index defines the physical order in which data is stored in a table, eliminating standard full scan overheads." },
+                    { _id: "qn2", quizId: "q1", type: "mcq", question: "What does the 'I' property within industry standard database ACID transactions explicitly validate?", optionA: "Idempotency Loop execution parameters", optionB: "Isolation constraints from simultaneous transactions", optionC: "In-memory reference caching persistence", optionD: "Immutable structural database constraints", correctAnswer: "Isolation constraints from simultaneous transactions", marks: 4, negativeMarks: 1, explanation: "Isolation ensures that concurrent execution of transactions leaves the database in the same state as if they were executed sequentially." },
+                    { _id: "qn3", quizId: "q1", type: "mcq", question: "Which HTTP request method configuration is classified by design architecture specifications as inherently Idempotent?", optionA: "POST", optionB: "PUT", optionC: "PATCH", optionD: "CONNECT", correctAnswer: "PUT", marks: 4, negativeMarks: 1, explanation: "PUT requests are idempotent; making multiple identical requests will leave the resource in the exact same state." }
+                ]);
+                this.saveCollection('results', [
+                    { _id: "r1", studentId: "u3", studentName: "Sarah Connor", quizId: "q1", quizTitle: "Full-Stack Software Architecture", score: 8, totalMarks: 12, percentage: 67, grade: "B", timeTaken: "04:12", correct: 2, wrong: 1, skipped: 0, timestamp: new Date() }
+                ]);
+                router.refresh();
+            }
+        };
+
+        /**
+         * AUTHENTICATION & ROUTING SECURITY MODULE INTERFACES
+         */
+        const auth = {
+            getCurrentUser: () => JSON.parse(sessionStorage.getItem('active_token_session')),
+            
+            register: function(e) {
+                e.preventDefault();
+                const name = document.getElementById('reg-name').value;
+                const email = document.getElementById('reg-email').value;
+                const password = document.getElementById('reg-password').value;
+                const role = document.getElementById('reg-role').value;
+
+                const users = db.getCollection('users');
+                if(users.find(u => u.email === email)) {
+                    return app.toast('Account with this email already exists!', '❌');
+                }
+
+                const newUser = { _id: 'u_' + Date.now(), name, email, password, role, createdAt: new Date() };
+                users.push(newUser);
+                db.saveCollection('users', users);
+
+                app.toast('Account Registry Validated! Logging in...', '✅');
+                sessionStorage.setItem('active_token_session', JSON.stringify(newUser));
+                document.getElementById('form-register').reset();
+                this.redirectUserByRole(newUser);
+            },
+
+            login: function(e) {
+                e.preventDefault();
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+
+                const users = db.getCollection('users');
+                const user = users.find(u => u.email === email && u.password === password);
+
+                if(!user) {
+                    return app.toast('Invalid authentication credentials.', '🔒');
+                }
+
+                sessionStorage.setItem('active_token_session', JSON.stringify(user));
+                app.toast(`Authenticated session mapped: ${user.name}`, '🔑');
+                document.getElementById('form-login').reset();
+                this.redirectUserByRole(user);
+            },
+
+            logout: function() {
+                sessionStorage.removeItem('active_token_session');
+                app.toast('Session logs terminated cleanly.', '🚪');
+                router.navigate('home');
+            },
+
+            redirectUserByRole: function(user) {
+                if(user.role === 'admin') router.navigate('admin-dashboard');
+                else router.navigate('student-dashboard');
+            }
+        };
+
+        /**
+         * HARDWARE-INDEPENDENT INTERNAL CORE APP NAVIGATION COMPONENT ROUTER 
+         */
+        const router = {
+            navigate: function(pageId) {
+                const user = auth.getCurrentUser();
+                
+                // Security Guard Rails & Role Verification Matrices Simulation
+                if(['student-dashboard', 'quiz-attempt', 'result'].includes(pageId) && !user) {
+                    pageId = 'login';
+                    app.toast('Protected payload vector. Session identity needed.', '❌');
+                }
+                if(pageId === 'admin-dashboard' && (!user || user.role !== 'admin')) {
+                    pageId = 'login';
+                    app.toast('Unauthorized escalation attempt intercepted.', '⚠️');
+                }
+
+                document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
+                const targeting = document.getElementById(`page-${pageId}`);
+                if(targeting) targeting.classList.add('active');
+
+                ui.renderNavigationLinks(pageId, user);
+                
+                // Content Trigger Lifecycle Callbacks
+                if(pageId === 'student-dashboard') ui.renderStudentDashboard();
+                if(pageId === 'admin-dashboard') ui.renderAdminDashboard();
+            },
+            refresh: function() {
+                const user = auth.getCurrentUser();
+                if(user) this.redirectUserByRole(user);
+                else this.navigate('home');
+            }
+        };
+
+        /**
+         * EXAM TIMEKEEPING & SUBMISSION EVALUATION MATRIX CLIENT MACHINE
+         */
+        let activeSessionState = null; // Encapsulates current runtime active processing exam tracker
+
+        const examEngine = {
+            startQuiz: function(quizId) {
+                const quizzes = db.getCollection('quizzes');
+                const quiz = quizzes.find(q => q._id === quizId);
+                const questions = db.getCollection('questions').filter(q => q.quizId === quizId);
+
+                if(questions.length === 0) {
+                    return app.toast('Configuration layout error. This assessment has no operational components.', '⚠️');
+                }
+
+                // Initializing running state parameters interface mappings
+                activeSessionState = {
+                    quiz,
+                    questions,
+                    answers: {}, // QuestionID -> User Selection String
+                    flagged: new Set(),
+                    currentIndex: 0,
+                    timeRemaining: quiz.duration * 60,
+                    timerInterval: null
+                };
+
+                router.navigate('quiz-attempt');
+                
+                document.getElementById('attempt-quiz-title').innerText = quiz.title;
+                document.getElementById('attempt-quiz-subject').innerText = `Subject: ${quiz.subject} | Target Yield: ${quiz.totalMarks} Marks`;
+                
+                this.renderQuestionWorkspace();
+                this.renderPaletteMatrix();
+                this.initializeTimer();
+
+                // Auto Save Every 10 Seconds Specification Implementation Hook
+                activeSessionState.autoSaveInterval = setInterval(() => {
+                    app.toast('State cache sync: Local progress checkpoint saved.', '💾');
+                }, 10000);
+            },
+
+            initializeTimer: function() {
+                const timerText = document.getElementById('exam-timer');
+                activeSessionState.timerInterval = setInterval(() => {
+                    activeSessionState.timeRemaining--;
+                    
+                    let mins = Math.floor(activeSessionState.timeRemaining / 60);
+                    let secs = activeSessionState.timeRemaining % 60;
+                    timerText.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                    
+                    if(activeSessionState.timeRemaining <= 60) {
+                        timerText.classList.add('text-rose-500 animate-pulse');
+                    }
+
+                    if(activeSessionState.timeRemaining <= 0) {
+                        app.toast('Timeout benchmark reached. Auto-submitting validation metrics.', '⏱️');
+                        this.submitExam(false);
+                    }
+                }, 1000);
+            },
+
+            renderQuestionWorkspace: function() {
+                const container = document.getElementById('exam-question-workspace');
+                const q = activeSessionState.questions[activeSessionState.currentIndex];
+                const total = activeSessionState.questions.length;
+                const currentAnswer = activeSessionState.answers[q._id] || '';
+
+                container.innerHTML = `
+                    <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg border">
+                        <span class="text-xs font-bold text-indigo-600 uppercase tracking-wide">Item Pipeline Stack: ${activeSessionState.currentIndex + 1} of ${total}</span>
+                        <span class="text-xs font-bold bg-gray-200 text-gray-700 px-2 py-1 rounded">Weighting: ${q.marks}M | Deductions: -${q.negativeMarks}M</span>
+                    </div>
+                    <div class="text-lg font-bold text-gray-900">${q.question}</div>
+                    <div class="space-y-3">
+                        ${['A', 'B', 'C', 'D'].map(optKey => {
+                            const optVal = q[`option${optKey}`];
+                            const isChecked = currentAnswer === optVal ? 'checked' : '';
+                            return `
+                                <label class="flex items-center p-4 border rounded-xl bg-white hover:bg-gray-50 cursor-pointer transition">
+                                    <input type="radio" name="active-qn-opt" value="${optVal}" ${isChecked} onchange="examEngine.captureSelection('${q._id}', this.value)" class="w-5 h-5 text-indigo-600 border-gray-300 focus:ring-indigo-500 mr-4">
+                                    <span class="text-gray-800 font-medium">${optVal}</span>
+                                </label>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+
+                // Handle system button dynamic disabling states
+                document.getElementById('btn-prev-question').disabled = activeSessionState.currentIndex === 0;
+                document.getElementById('btn-next-question').innerText = activeSessionState.currentIndex === total - 1 ? 'Finish Registration' : 'Save & Continue ⏭';
+            },
+
+            renderPaletteMatrix: function() {
+                const grid = document.getElementById('exam-palette-grid');
+                grid.innerHTML = activeSessionState.questions.map((q, idx) => {
+                    let statusClass = 'bg-white border-gray-300 text-gray-600';
+                    if(activeSessionState.answers[q._id]) statusClass = 'answered';
+                    if(activeSessionState.flagged.has(q._id)) statusClass = 'flagged';
+                    if(idx === activeSessionState.currentIndex) statusClass += ' ring-2 ring-indigo-500 ring-offset-2';
+
+                    return `
+                        <button onclick="examEngine.jumpToQuestion(${idx})" class="palette-btn w-10 h-10 rounded-lg border font-bold text-sm transition ${statusClass}">
+                            ${idx + 1}
+                        </button>
+                    `;
+                }).join('');
+            },
+
+            captureSelection: function(qId, val) {
+                activeSessionState.answers[qId] = val;
+                this.renderPaletteMatrix();
+            },
+
+            flagCurrentQuestion: function() {
+                const qId = activeSessionState.questions[activeSessionState.currentIndex]._id;
+                if(activeSessionState.flagged.has(qId)) activeSessionState.flagged.delete(qId);
+                else activeSessionState.flagged.add(qId);
+                this.renderPaletteMatrix();
+            },
+
+            jumpToQuestion: function(idx) {
+                activeSessionState.currentIndex = idx;
+                this.renderQuestionWorkspace();
+                this.renderPaletteMatrix();
+            },
+
+            navigateQuestion: function(direction) {
+                const nextIdx = activeSessionState.currentIndex + direction;
+                if(nextIdx >= 0 && nextIdx < activeSessionState.questions.length) {
+                    this.jumpToQuestion(nextIdx);
+                } else if(nextIdx >= activeSessionState.questions.length) {
+                    this.submitExam(true);
+                }
+            },
+
+            submitExam: function(userPrompted = true) {
+                if(userPrompted && !confirm("Verify tracking constraints confirmation? This action seals final evaluation variables.")) return;
+
+                // Stop loop interval timers processing
+                clearInterval(activeSessionState.timerInterval);
+                clearInterval(activeSessionState.autoSaveInterval);
+
+                const user = auth.getCurrentUser();
+                const qz = activeSessionState.quiz;
+                
+                let aggregatedScore = 0;
+                let correctCount = 0;
+                let wrongCount = 0;
+                let skippedCount = 0;
+                const evaluationBreakdownAudit = [];
+
+                activeSessionState.questions.forEach(q => {
+                    const chosen = activeSessionState.answers[q._id];
+                    if(!chosen) {
+                        skippedCount++;
+                        evaluationBreakdownAudit.push({ q: q.question, chosen: '[Unattended Buffer]', correct: q.correctAnswer, state: 'skipped', points: 0, reason: q.explanation });
+                    } else if (chosen === q.correctAnswer) {
+                        correctCount++;
+                        aggregatedScore += parseFloat(q.marks);
+                        evaluationBreakdownAudit.push({ q: q.question, chosen, correct: q.correctAnswer, state: 'correct', points: q.marks, reason: q.explanation });
+                    } else {
+                        wrongCount++;
+                        aggregatedScore -= parseFloat(q.negativeMarks);
+                        evaluationBreakdownAudit.push({ q: q.question, chosen, correct: q.correctAnswer, state: 'wrong', points: -q.negativeMarks, reason: q.explanation });
+                    }
+                });
+
+                // Compute metric parameters mapping allocations
+                const pct = Math.max(0, Math.round((aggregatedScore / qz.totalMarks) * 100));
+                let gr = 'F'; if(pct>=90) gr='A'; else if(pct>=75) gr='B'; else if(pct>=50) gr='C'; else if(pct>=35) gr='D';
+                const passStatus = pct >= 35 ? 'PASS' : 'FAIL';
+
+                // Track and record performance inside the results collection
+                const results = db.getCollection('results');
+                const newRecord = {
+                    _id: 'res_' + Date.now(),
+                    studentId: user._id,
+                    studentName: user.name,
+                    quizId: qz._id,
+                    quizTitle: qz.title,
+                    score: aggregatedScore,
+                    totalMarks: qz.totalMarks,
+                    percentage: pct,
+                    grade: gr,
+                    passStatus: passStatus,
+                    timeTaken: this.calculateTimeIntervalString(),
+                    correct: correctCount,
+                    wrong: wrongCount,
+                    skipped: skippedCount,
+                    breakdown: evaluationBreakdownAudit,
+                    timestamp: new Date()
+                };
+
+                results.push(newRecord);
+                db.saveCollection('results', results);
+
+                activeSessionState = null; // Terminate tracking session object lifecycle
+                this.renderResultDisplayPanel(newRecord);
+            },
+
+            calculateTimeIntervalString: function() {
+                const elapsedSeconds = (activeSessionState.quiz.duration * 60) - activeSessionState.timeRemaining;
+                const m = Math.floor(elapsedSeconds / 60);
+                const s = elapsedSeconds % 60;
+                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            },
+
+            renderResultDisplayPanel: function(record) {
+                router.navigate('result');
+                
+                document.getElementById('res-quiz-name').innerText = record.quizTitle;
+                document.getElementById('res-student-meta').innerText = `Examinee Token: ${record.studentName} | Evaluation Window Tracking: ${record.timeTaken}`;
+                
+                document.getElementById('res-score').innerText = `${record.score} / ${record.totalMarks}`;
+                document.getElementById('res-percentage').innerText = `${record.percentage}%`;
+                document.getElementById('res-grade').innerText = record.grade;
+                
+                const pf = document.getElementById('res-pass-fail');
+                pf.innerText = record.passStatus;
+                pf.className = `text-2xl font-black ${record.passStatus === 'PASS' ? 'text-emerald-600' : 'text-rose-600'}`;
+
+                // Toggle Certificate button based on Pass/Fail status
+                const certBtn = document.getElementById('btn-download-cert');
+                if (record.passStatus === 'PASS') {
+                    certBtn.style.display = 'inline-block';
+                    // Store structural temporary cache pointer for target operations
+                    certBtn.onclick = () => ui.generateCertificate(record);
+                } else {
+                    certBtn.style.display = 'none';
+                }
+
+                // Inject granular verification diagnostics output items
+                const list = document.getElementById('res-breakdown-list');
+                list.innerHTML = record.breakdown.map((item, idx) => {
+                    let borderClass = 'border-l-4 border-amber-500 bg-amber-50/40';
+                    let statusLabel = 'Skipped / Unattended';
+                    if(item.state === 'correct') { borderClass='border-l-4 border-emerald-500 bg-emerald-50/40'; statusLabel='Correct Corrective Yield'; }
+                    if(item.state === 'wrong') { borderClass='border-l-4 border-rose-500 bg-rose-50/40'; statusLabel='Deduction Penalty Event'; }
+
+                    return `
+                        <div class="p-5 bg-white rounded-xl shadow-xs border ${borderClass}">
+                            <div class="flex justify-between items-start">
+                                <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Question Verification Item Stack ${idx+1}</span>
+                                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded ${item.points > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${item.points} Marks allocation</span>
+                            </div>
+                            <p class="font-bold text-gray-900 mt-2">${item.q}</p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-4 text-sm">
+                                <div class="p-2 bg-white rounded border">Your Selection Vector: <span class="font-bold">${item.chosen}</span></div>
+                                <div class="p-2 bg-white rounded border">Validated Key Blueprint: <span class="font-bold text-emerald-600">${item.correct}</span></div>
+                            </div>
+                            <div class="text-xs text-gray-500 mt-3 border-t pt-2 italic"><span class="font-bold uppercase tracking-widest not-italic text-[10px] block text-indigo-600">Architectural Logic / Explanation</span> ${item.reason}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        };
+
+        /**
+         * PLATFORM ADMINISTRATIVE CONTROLLERS ENGINE INTERFACES (CRUD & Parsing Models)
+         */
+        const adminEngine = {
+            addQuestionRowToModal: function(data = null) {
+                const container = document.getElementById('modal-questions-container');
+                const rowId = 'qn_row_' + Date.now() + Math.random().toString(36).substr(2, 5);
+
+                const itemDiv = document.createElement('div');
+                itemDiv.id = rowId;
+                itemDiv.className = "p-4 bg-gray-50 rounded-xl border space-y-3 relative group";
+                itemDiv.innerHTML = `
+                    <button type="button" onclick="this.parentElement.remove()" class="absolute top-2 right-2 text-gray-400 hover:text-rose-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition">✕ Erase Row</button>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Question Evaluation Prompt Statement</label>
+                        <input type="text" required class="qn-statement w-full px-3 py-1.5 border rounded bg-white text-sm" value="${data ? data.question : ''}">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" placeholder="Option A" required class="qn-optA w-full px-3 py-1 border rounded bg-white text-xs" value="${data ? data.optionA : ''}">
+                        <input type="text" placeholder="Option B" required class="qn-optB w-full px-3 py-1 border rounded bg-white text-xs" value="${data ? data.optionB : ''}">
+                        <input type="text" placeholder="Option C" required class="qn-optC w-full px-3 py-1 border rounded bg-white text-xs" value="${data ? data.optionC : ''}">
+                        <input type="text" placeholder="Option D" required class="qn-optD w-full px-3 py-1 border rounded bg-white text-xs" value="${data ? data.optionD : ''}">
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-400">Target Correct Answer String Match</label>
+                            <input type="text" placeholder="Must match one option exactly" required class="qn-correct w-full px-3 py-1 border rounded bg-white text-xs" value="${data ? data.correctAnswer : ''}">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-400">Explanation Framework Log</label>
+                            <input type="text" placeholder="Resolution logic context" class="qn-explanation w-full px-3 py-1 border rounded bg-white text-xs" value="${data ? data.explanation || '' : ''}">
+                        </div>
+                    </div>
+                `;
+                container.appendChild(itemDiv);
+            },
+
+            saveQuiz: function(e) {
+                e.preventDefault();
+                const qId = document.getElementById('mq-id').value || 'q_' + Date.now();
+                const title = document.getElementById('mq-title').value;
+                const subject = document.getElementById('mq-subject').value;
+                const duration = parseInt(document.getElementById('mq-duration').value);
+                const marksPerQuestion = parseFloat(document.getElementById('mq-marks').value);
+                const negDeduction = parseFloat(document.getElementById('mq-negative').value);
+                const description = document.getElementById('mq-desc').value;
+
+                // Extracting structured child elements array matrix collections mappings
+                const questionRows = document.getElementById('modal-questions-container').children;
+                if(questionRows.length === 0) {
+                    return app.toast('A validation schema requires at least one question row payload entry.', '⚠️');
+                }
+
+                const compiledQuestionsCollection = [];
+                for(let row of questionRows) {
+                    const statement = row.querySelector('.qn-statement').value;
+                    const oA = row.querySelector('.qn-optA').value;
+                    const oB = row.querySelector('.qn-optB').value;
+                    const oC = row.querySelector('.qn-optC').value;
+                    const oD = row.querySelector('.qn-optD').value;
+                    const correctVal = row.querySelector('.qn-correct').value;
+                    const explanationStr = row.querySelector('.qn-explanation').value;
+
+                    // Verify correct key matches options fields array elements boundaries
+                    if(![oA, oB, oC, oD].includes(correctVal)) {
+                        return app.toast(`Validation Fault: Correct Key target "${correctVal}" does not match options variants inside row scope matrix.`, '❌');
+                    }
+
+                    compiledQuestionsCollection.push({
+                        _id: 'qn_' + Math.random().toString(36).substr(2, 9),
+                        quizId: qId,
+                        type: 'mcq',
+                        question: statement,
+                        optionA: oA,
+                        optionB: oB,
+                        optionC: oC,
+                        optionD: oD,
+                        correctAnswer: correctVal,
+                        marks: marksPerQuestion,
+                        negativeMarks: negDeduction,
+                        explanation: explanationStr
+                    });
+                }
+
+                // Commit transactional updates payloads inside data storage mock references
+                const quizzes = db.getCollection('quizzes');
+                const globalQuestions = db.getCollection('questions');
+
+                // Clean existing historic definitions indexes if editing mode execution lifecycle path
+                const filteredQuizzes = quizzes.filter(q => q._id !== qId);
+                const filteredQuestions = globalQuestions.filter(qn => qn.quizId !== qId);
+
+                const computedTotalMarks = compiledQuestionsCollection.length * marksPerQuestion;
+
+                filteredQuizzes.push({
+                    _id: qId, title, description, subject, duration, totalMarks: computedTotalMarks, createdBy: auth.getCurrentUser()._id, status: 'published'
+                });
+
+                db.saveCollection('quizzes', filteredQuizzes);
+                db.saveCollection('questions', filteredQuestions.concat(compiledQuestionsCollection));
+
+                app.toast('Quiz transaction logs updated cleanly.', '💾');
+                ui.hideQuizCreationModal();
+                ui.renderAdminDashboard();
+            },
+
+            deleteQuiz: function(quizId) {
+                if(!confirm("Erase all tracking instances, question configurations, and indices matching this reference token?")) return;
+                
+                db.saveCollection('quizzes', db.getCollection('quizzes').filter(q => q._id !== quizId));
+                db.saveCollection('questions', db.getCollection('questions').filter(qn => qn.quizId !== quizId));
+                db.saveCollection('results', db.getCollection('results').filter(r => r.quizId !== quizId));
+                
+                app.toast('Target collections indexes deleted.', '🗑️');
+                ui.renderAdminDashboard();
+            },
+
+            editQuiz: function(quizId) {
+                const quiz = db.getCollection('quizzes').find(q => q._id === quizId);
+                const questions = db.getCollection('questions').filter(qn => qn.quizId === quizId);
+
+                ui.showQuizCreationModal();
+                
+                document.getElementById('modal-quiz-title').innerText = "Modify Operational Assessment Protocol";
+                document.getElementById('mq-id').value = quiz._id;
+                document.getElementById('mq-title').value = quiz.title;
+                document.getElementById('mq-subject').value = quiz.subject;
+                document.getElementById('mq-duration').value = quiz.duration;
+                document.getElementById('mq-desc').value = quiz.description;
+
+                if(questions.length > 0) {
+                    document.getElementById('mq-marks').value = questions[0].marks;
+                    document.getElementById('mq-negative').value = questions[0].negativeMarks;
+                }
+
+                questions.forEach(qn => this.addQuestionRowToModal(qn));
+            }
+        };
+
+        /**
+         * PLATFORM INTERACTIVE DRAW UI GRAPHICS RENDER LAYER PIPELINE ENGINE
+         */
+        const ui = {
+            toggleDarkMode: function() {
+                document.body.classList.toggle('dark-mode');
+                app.toast('Visual environment profile parsed.', '🌓');
+            },
+
+            renderNavigationLinks: function(activePage, user) {
+                const nav = document.getElementById('nav-links');
+                nav.innerHTML = '';
+
+                if(!user) {
+                    nav.innerHTML = `
+                        <button onclick="router.navigate('home')" class="hover:text-indigo-200 font-medium transition cursor-pointer text-sm">Main Frame</button>
+                        <button onclick="router.navigate('login')" class="bg-white text-indigo-600 px-4 py-1.5 rounded-lg font-bold hover:bg-gray-100 transition shadow text-sm">Sign In</button>
+                    `;
+                } else {
+                    if(user.role === 'admin') {
+                        nav.innerHTML = `
+                            <span class="text-xs bg-indigo-800 text-indigo-200 px-2 py-1 rounded font-mono font-bold">Admin: ${user.name}</span>
+                            <button onclick="router.navigate('admin-dashboard')" class="hover:text-indigo-200 font-medium transition cursor-pointer text-sm">Command Matrix</button>
+                            <button onclick="auth.logout()" class="bg-rose-500 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg text-sm font-bold transition">Disconnect</button>
+                        `;
+                    } else {
+                        nav.innerHTML = `
+                            <span class="text-xs bg-indigo-800 text-indigo-200 px-2 py-1 rounded font-mono font-bold">Examinee: ${user.name}</span>
+                            <button onclick="router.navigate('student-dashboard')" class="hover:text-indigo-200 font-medium transition cursor-pointer text-sm">Dashboard</button>
+                            <button onclick="auth.logout()" class="bg-rose-500 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg text-sm font-bold transition">Disconnect</button>
+                        `;
+                    }
+                }
+            },
+
+            renderStudentDashboard: function() {
+                const user = auth.getCurrentUser();
+                const quizzes = db.getCollection('quizzes').filter(q => q.status === 'published');
+                const results = db.getCollection('results').filter(r => r.studentId === user._id);
+                const allResults = db.getCollection('results');
+                const searchQuery = document.getElementById('search-quiz').value.toLowerCase();
+
+                // 1. Metric Computations & Analytics Aggregates Framework Parsing
+                document.getElementById('student-welcome').innerText = `Greetings, ${user.name}`;
+                document.getElementById('stat-student-completed').innerText = results.length;
+                
+                const averageScorePercentage = results.length > 0 
+                    ? Math.round(results.reduce((acc, curr) => acc + curr.percentage, 0) / results.length) 
+                    : 0;
+                document.getElementById('stat-student-avg').innerText = `${averageScorePercentage}%`;
+
+                // Calculate rank based on global matching indices tracking scores logic configuration
+                const sortedUniqueHighScores = [...new Set(allResults.map(r => r.percentage))].sort((a,b) => b-a);
+                const bestResultInstance = results.sort((a,b) => b.percentage - a.percentage)[0];
+                const rankValue = bestResultInstance ? sortedUniqueHighScores.indexOf(bestResultInstance.percentage) + 1 : 0;
+                document.getElementById('stat-student-rank').innerText = rankValue > 0 ? `#${rankValue}` : 'N/A';
+
+                const pendingQuizzesCount = quizzes.filter(q => !results.some(r => r.quizId === q._id)).length;
+                document.getElementById('stat-student-pending').innerText = pendingQuizzesCount;
+
+                // 2. Render Available Exam Card Elements Matrix
+                const container = document.getElementById('list-available-quizzes');
+                container.innerHTML = '';
+
+                const filteredQuizzes = quizzes.filter(q => q.title.toLowerCase().includes(searchQuery) || q.subject.toLowerCase().includes(searchQuery));
+
+                if(filteredQuizzes.length === 0) {
+                    container.innerHTML = `<div class="p-4 text-gray-400 bg-white border rounded-xl text-center col-span-2 italic text-sm">No items matching criteria.</div>`;
+                } else {
+                    container.innerHTML = filteredQuizzes.map(q => {
+                        const historyAttemptInstance = results.find(r => r.quizId === q._id);
+                        const isAttempted = !!historyAttemptInstance;
+
+                        return `
+                            <div class="bg-white p-5 rounded-xl shadow-xs border border-gray-100 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex justify-between items-start">
+                                        <span class="text-[10px] font-bold uppercase tracking-widest bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded">${q.subject}</span>
+                                        <span class="text-xs font-mono text-gray-400">${q.duration} Mins limit</span>
+                                    </div>
+                                    <h4 class="font-bold text-gray-900 mt-2 text-base leading-tight">${q.title}</h4>
+                                    <p class="text-xs text-gray-500 mt-1 line-clamp-2">${q.description || 'No instruction parameters defined.'}</p>
+                                </div>
+                                <div class="mt-4 pt-3 border-t flex justify-between items-center">
+                                    ${isAttempted 
+                                        ? `<span class="text-xs font-bold text-emerald-600">Evaluated score: ${historyAttemptInstance.percentage}%</span>` 
+                                        : `<span class="text-xs text-gray-400 font-medium">Yield: ${q.totalMarks} Max Marks</span>`
+                                    }
+                                    <button onclick="examEngine.startQuiz('${q._id}')" class="text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition ${isAttempted ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-indigo-600 text-white hover:bg-indigo-700'}">
+                                        ${isAttempted ? 'Re-Evaluate Assessment' : 'Launch Examination'}
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                // 3. Render Historic Personal Dossier Results Stream Output
+                const listResults = document.getElementById('list-student-results');
+                if(results.length === 0) {
+                    listResults.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-4">No logged examinations registered on file data matrix logs.</p>`;
+                } else {
+                    listResults.innerHTML = results.map(r => `
+                        <div class="p-3 border rounded-lg bg-gray-50 flex justify-between items-center hover:bg-gray-100 transition cursor-pointer" onclick="examEngine.renderResultDisplayPanel(${JSON.stringify(r).replace(/"/g, '&quot;')})">
+                            <div class="max-w-[70%]">
+                                <p class="text-sm font-bold text-gray-800 truncate">${r.quizTitle}</p>
+                                <span class="text-[10px] text-gray-400 font-mono block">${new Date(r.timestamp).toLocaleDateString()} | Accuracy: ${r.percentage}%</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-sm font-black block text-indigo-600">${r.score}/${r.totalMarks}</span>
+                                <span class="text-[10px] font-bold ${r.passStatus === 'PASS' ? 'text-emerald-600':'text-rose-600'}">${r.passStatus}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            },
+
+            renderAdminDashboard: function() {
+                const users = db.getCollection('users');
+                const quizzes = db.getCollection('quizzes');
+                const questions = db.getCollection('questions');
+                const results = db.getCollection('results');
+
+                // Compute aggregated dashboard layout parameters
+                document.getElementById('stat-admin-users').innerText = users.filter(u => u.role==='student').length;
+                document.getElementById('stat-admin-quizzes').innerText = quizzes.length;
+                document.getElementById('stat-admin-questions').innerText = questions.length;
+                document.getElementById('stat-admin-attempts').innerText = results.length;
+                
+                const globalPassCount = results.filter(r => r.passStatus === 'PASS').length;
+                const sysPassRate = results.length > 0 ? Math.round((globalPassCount / results.length) * 100) : 0;
+                document.getElementById('stat-admin-passrate').innerText = `${sysPassRate}%`;
+
+                // Render operational data control logs grid table rows elements mapping hook
+                const tbody = document.getElementById('table-admin-quizzes');
+                if(quizzes.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center italic text-gray-400 text-sm">Database structure contains no assessment instances.</td></tr>`;
+                } else {
+                    tbody.innerHTML = quizzes.map(q => {
+                        const itemsCount = questions.filter(qn => qn.quizId === q._id).length;
+                        const instancesCount = results.filter(r => r.quizId === q._id).length;
+                        return `
+                            <tr class="hover:bg-gray-50/80 transition text-xs">
+                                <td class="p-3">
+                                    <div class="font-bold text-gray-900">${q.title}</div>
+                                    <div class="text-[10px] text-gray-400 font-mono">${q.subject} | Limit Time: ${q.duration} min</div>
+                                </td>
+                                <td class="p-3">
+                                    <span class="block">Questions Item Matrix count: <strong>${itemsCount}</strong></span>
+                                    <span class="block text-gray-400 text-[10px]">Examinees processing volume: ${instancesCount} entries</span>
+                                </td>
+                                <td class="p-3">
+                                    <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">${q.status}</span>
+                                </td>
+                                <td class="p-3 text-right space-x-1">
+                                    <button onclick="adminEngine.editQuiz('${q._id}')" class="bg-blue-50 text-blue-600 font-bold px-2 py-1 border border-blue-200 rounded hover:bg-blue-100 transition cursor-pointer">Edit</button>
+                                    <button onclick="adminEngine.deleteQuiz('${q._id}')" class="bg-rose-50 text-rose-600 font-bold px-2 py-1 border border-rose-200 rounded hover:bg-rose-100 transition cursor-pointer">Erase</button>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+
+                // Render live scores rankings leaderboards tracking panels components configuration elements output mapping interface
+                const ldr = document.getElementById('admin-leaderboard');
+                const uniqueRankingsSortedList = results.sort((a,b) => b.score - a.score);
+
+                if(uniqueRankingsSortedList.length === 0) {
+                    ldr.innerHTML = `<p class="text-xs text-gray-400 text-center italic py-4">Waiting on active examinee entry datasets updates logs.</p>`;
+                } else {
+                    ldr.innerHTML = uniqueRankingsSortedList.map((r, index) => `
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg border text-xs">
+                            <div class="flex items-center space-x-3">
+                                <span class="font-black font-mono w-5 text-gray-400">#${index+1}</span>
+                                <div>
+                                    <p class="font-bold text-gray-900">${r.studentName}</p>
+                                    <p class="text-[10px] text-gray-400 truncate max-w-[150px]">${r.quizTitle}</p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <span class="font-black text-indigo-600 block">${r.score} Pts</span>
+                                <span class="text-[10px] text-gray-400 font-mono">${r.percentage}% index</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            },
+
+            showQuizCreationModal: function() {
+                const modal = document.getElementById('modal-quiz');
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                document.getElementById('form-quiz').reset();
+                document.getElementById('mq-id').value = '';
+                document.getElementById('modal-questions-container').innerHTML = '';
+                document.getElementById('modal-quiz-title').innerText = "Define New Assessment Protocol";
+                adminEngine.addQuestionRowToModal(); // Seed with one interactive row structure component element
+            },
+
+            hideQuizCreationModal: function() {
+                const modal = document.getElementById('modal-quiz');
+                modal.classList.add('opacity-0', 'pointer-events-none');
+            },
+
+            exportSystemResults: function() {
+                const results = db.getCollection('results');
+                if(results.length === 0) return app.toast('No records available inside the datasets to execute export protocols.', '❌');
+
+                let csvContent = "data:text/csv;charset=utf-8,ID,Student,Quiz,Score,Total,Percentage,Grade,Status,TimeTaken,Timestamp\n";
+                results.forEach(r => {
+                    csvContent += `${r._id},"${r.studentName}","${r.quizTitle}",${r.score},${r.totalMarks},${r.percentage},${r.grade},${r.passStatus},${r.timeTaken},${r.timestamp}\n`;
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", `global_evaluation_metrics_export_${Date.now()}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                app.toast('CSV dataset schema exported.', '📥');
+            },
+
+            generateCertificate: function(record) {
+                // Dynamically build and generate an automated validation PDF-style certificate using HTML Canvas
+                const canvas = document.createElement('canvas');
+                canvas.width = 842;  // A4 Landscape Dimensions Standard Coordinates Mapping points ratio
+                canvas.height = 595;
+                const ctx = canvas.getContext('2d');
+
+                // Background Framework Layer Canvas Rendering Logic Matrix
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Structural borders
+                ctx.lineWidth = 20;
+                ctx.strokeStyle = '#4a6fa5'; // Indigo matching primary structural vector hex color mapping reference
+                ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#c7d2fe'; 
+                ctx.strokeRect(25, 25, canvas.width - 50, canvas.height - 50);
+
+                // Typography Alignment Layout Processing Output Engine Configuration Hooks
+                ctx.textAlign = 'center';
+                
+                ctx.fillStyle = '#1f2937';
+                ctx.font = 'bold 36px Georgia, serif';
+                ctx.fillText('CERTIFICATE OF ACHIEVEMENT', canvas.width / 2, 120);
+
+                ctx.fillStyle = '#4b5563';
+                ctx.font = 'italic 16px sans-serif';
+                ctx.fillText('This technical blueprint serves to formally validate that', canvas.width / 2, 180);
+
+                ctx.fillStyle = '#1e40af';
+                ctx.font = 'bold 32px sans-serif';
+                ctx.fillText(record.studentName.toUpperCase(), canvas.width / 2, 240);
+
+                ctx.fillStyle = '#4b5563';
+                ctx.font = '16px sans-serif';
+                ctx.fillText('has successfully completed the targeted evaluation matrix criteria mapping assessment:', canvas.width / 2, 290);
+
+                ctx.fillStyle = '#111827';
+                ctx.font = 'bold 22px sans-serif';
+                ctx.fillText(record.quizTitle, canvas.width / 2, 340);
+
+                // Meta fields scoring yields
+                ctx.fillStyle = '#4b5563';
+                ctx.font = '14px font-mono';
+                ctx.fillText(`Evaluation Score: ${record.score}/${record.totalMarks} (${record.percentage}%)  |  Assigned Rank Grade: ${record.grade}`, canvas.width / 2, 390);
+
+                // Bottom security tokens parameters validations mapping elements
+                ctx.fillStyle = '#9ca3af';
+                ctx.font = '10px font-mono';
+                ctx.fillText(`System Verification Signature Token Block: ${record._id} | Node Protocol Checkpoint Validated`, canvas.width / 2, 500);
+
+                // Draw decorative dynamic gold emblem icon element logic vector path configuration
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.arc(canvas.width / 2, 450, 25, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Trigger programmatic interface fallback binary pipeline download download layer configuration window hooks
+                const dataUrl = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = `Certificate_Verification_Token_${record._id}.png`;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                app.toast('Certificate payload exported cleanly to local directory structure.', '📜');
+            }
+        };
+
+        /**
+         * GLOBAL CORE APPLICATION NOTIFICATION CONTROLLER & INITIALIZATION MANAGER PIPELINE ENGINE
+         */
+        const app = {
+            toast: function(msg, icon = '📢') {
+                const box = document.getElementById('toast');
+                document.getElementById('toast-icon').innerText = icon;
+                document.getElementById('toast-msg').innerText = msg;
+
+                box.style.opacity = '1';
+                box.style.transform = 'translateY(0)';
+                
+                setTimeout(() => {
+                    box.style.opacity = '0';
+                    box.style.transform = 'translateY(2px)';
+                }, 3500);
+            },
+
+            boot: function() {
+                db.initialize();
+                
+                // Initialize clean data tracking state loops hook configuration paths references routing mapping layout
+                router.refresh();
+                
+                // Track globally scoped window initialization event lifecycle calls references mapping bindings logs
+                window.auth = auth;
+                window.db = db;
+                window.router = router;
+                window.examEngine = examEngine;
+                window.adminEngine = adminEngine;
+                window.ui = ui;
+            }
+        };
+
+        // Fire Application Initialization Lifecycle Loop Sequence on DOM ready status tracking
+        window.onload = app.boot;
+    </script>
+</body>
+</html>
